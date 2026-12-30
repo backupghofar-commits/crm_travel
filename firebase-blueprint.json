@@ -1,0 +1,309 @@
+{
+  "entities": {
+    "BookingDocumentRef": {
+      "title": "BookingDocumentRef",
+      "description": "Metadata reference for an attached PDF, image, CSV, or XLSX master document (Passport Copy, Visa, Ticket, Voucher / SPJ, or Other) stored in Firebase Storage for a specific operational booking.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document identifier matching the Firestore document ID.",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookingId": {
+          "type": "integer",
+          "description": "Numeric booking primary key from the operational bookings register."
+        },
+        "bookingReference": {
+          "type": "string",
+          "description": "Human-readable booking reference code (e.g. BK-2026-XXXXXX).",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "docCategory": {
+          "type": "string",
+          "description": "Operational document classification used by completeness alerts.",
+          "enum": ["PASSPORT", "VISA", "TICKET", "VOUCHER", "OTHER"]
+        },
+        "title": {
+          "type": "string",
+          "description": "Document display label (e.g. Paspor Jamaah Batch 1).",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Sanitized original filename.",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "Validated MIME type for PDF, image, CSV, or XLSX master files.",
+          "enum": [
+            "application/pdf",
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "text/csv",
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          ]
+        },
+        "fileSize": {
+          "type": "integer",
+          "description": "File byte size (1 byte to 15 MiB)."
+        },
+        "storagePath": {
+          "type": "string",
+          "description": "Canonical Firebase Storage object path.",
+          "minLength": 10,
+          "maxLength": 320,
+          "pattern": "^booking-docs/[0-9]+/[A-Z]+/[a-zA-Z0-9._\\-]+$"
+        },
+        "downloadUrl": {
+          "type": "string",
+          "description": "HTTPS download URL returned by Firebase Storage.",
+          "minLength": 12,
+          "maxLength": 1000,
+          "pattern": "^https://"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional operational remarks.",
+          "maxLength": 300
+        },
+        "scanStatus": {
+          "type": "string",
+          "description": "Manifest extraction state for uploaded master document.",
+          "enum": ["NONE", "SCANNED", "VERIFIED"]
+        },
+        "scannedCount": {
+          "type": "integer",
+          "description": "Count of extracted Jamaah manifest rows linked to this document."
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the uploader.",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uploadedByEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the uploader.",
+          "maxLength": 180
+        },
+        "status": {
+          "type": "string",
+          "description": "Verification lifecycle state of the document reference.",
+          "enum": ["ACTIVE", "VERIFIED", "ARCHIVED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "bookingId",
+        "bookingReference",
+        "docCategory",
+        "title",
+        "fileName",
+        "mimeType",
+        "fileSize",
+        "storagePath",
+        "downloadUrl",
+        "uploadedBy",
+        "uploadedByEmail",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JamaahManifestEntry": {
+      "title": "JamaahManifestEntry",
+      "description": "Structured pilgrim manifest record scanned from master Passport Copy, Visa, or Voucher / SPJ files (XLSX, CSV, or scanned PDF/image) linked to a booking.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Manifest entry identifier matching the Firestore document ID.",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookingId": {
+          "type": "integer",
+          "description": "Linked operational booking ID."
+        },
+        "bookingReference": {
+          "type": "string",
+          "description": "Human-readable booking reference code.",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "sourceDocId": {
+          "type": "string",
+          "description": "Optional source BookingDocumentRef ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "sourceCategory": {
+          "type": "string",
+          "description": "Document category from which this entry was scanned.",
+          "enum": ["PASSPORT", "VISA", "TICKET", "VOUCHER", "OTHER"]
+        },
+        "sourceFileName": {
+          "type": "string",
+          "description": "Original filename scanned.",
+          "maxLength": 180
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Jamaah full name as scanned from passport/visa/manifest.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "passportNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "visaNumber": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "voucherCode": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "nationality": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["M", "F", ""]
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "passportExpiry": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "roomType": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "confidence": {
+          "type": "number",
+          "description": "Scan extraction confidence score (0 to 100)."
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["PENDING", "VERIFIED", "FLAGGED"]
+        },
+        "uploadedBy": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uploadedByEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "bookingId",
+        "bookingReference",
+        "sourceCategory",
+        "fullName",
+        "verificationStatus",
+        "uploadedBy",
+        "uploadedByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Explicit Firestore admin allowlist entry for role verification.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/bookingDocuments/{docRefId}": {
+      "schema": {
+        "$ref": "#/entities/BookingDocumentRef"
+      },
+      "description": "Per-booking file references (Passports, Visas, Tickets, Vouchers / SPJ, Other) linked to Firebase Storage objects."
+    },
+    "/jamaahManifests/{manifestId}": {
+      "schema": {
+        "$ref": "#/entities/JamaahManifestEntry"
+      },
+      "description": "Structured Manifestasi Data Jamaah records scanned from master XLSX, CSV, or PDF/image documents per booking."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Trusted administrator records keyed by Firebase Auth UID."
+    }
+  }
+}

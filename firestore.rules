@@ -1,0 +1,263 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -----------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedEmail() && request.auth.token.email == 'div.marketingtamima@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedEmail() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -----------------------------------------------------------------------
+    function isValidBookingDocumentRef(data) {
+      let requiredKeys = [
+        'id', 'bookingId', 'bookingReference', 'docCategory', 'title',
+        'fileName', 'mimeType', 'fileSize', 'storagePath', 'downloadUrl',
+        'uploadedBy', 'uploadedByEmail', 'status', 'createdAt', 'updatedAt'
+      ];
+      let allowedKeys = [
+        'id', 'bookingId', 'bookingReference', 'docCategory', 'title',
+        'fileName', 'mimeType', 'fileSize', 'storagePath', 'downloadUrl',
+        'notes', 'scanStatus', 'scannedCount',
+        'uploadedBy', 'uploadedByEmail', 'status', 'createdAt', 'updatedAt'
+      ];
+
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.id is string && data.id.size() >= 4 && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.bookingId is int && data.bookingId > 0
+        && data.bookingReference is string && data.bookingReference.size() >= 2 && data.bookingReference.size() <= 40 && data.bookingReference.matches('^[A-Za-z0-9_\\-]+$')
+        && data.docCategory in ['PASSPORT', 'VISA', 'TICKET', 'VOUCHER', 'OTHER']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.mimeType in [
+          'application/pdf',
+          'image/png',
+          'image/jpeg',
+          'image/webp',
+          'text/csv',
+          'application/vnd.ms-excel',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        ]
+        && data.fileSize is int && data.fileSize >= 1 && data.fileSize <= 15728640
+        && data.storagePath is string && data.storagePath.size() >= 10 && data.storagePath.size() <= 320 && data.storagePath.matches('^booking-docs/[0-9]+/[A-Z]+/[a-zA-Z0-9._\\-]+$')
+        && data.downloadUrl is string && data.downloadUrl.size() >= 12 && data.downloadUrl.size() <= 1000 && data.downloadUrl.matches('^https://.*')
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && (!('scanStatus' in data) || data.scanStatus in ['NONE', 'SCANNED', 'VERIFIED'])
+        && (!('scannedCount' in data) || (data.scannedCount is int && data.scannedCount >= 0 && data.scannedCount <= 10000))
+        && data.uploadedBy is string && data.uploadedBy.size() >= 4 && data.uploadedBy.size() <= 128 && data.uploadedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uploadedByEmail is string && data.uploadedByEmail.size() >= 3 && data.uploadedByEmail.size() <= 180
+        && data.status in ['ACTIVE', 'VERIFIED', 'ARCHIVED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJamaahManifestEntry(data) {
+      let requiredKeys = [
+        'id', 'bookingId', 'bookingReference', 'sourceCategory', 'fullName',
+        'verificationStatus', 'uploadedBy', 'uploadedByEmail', 'createdAt', 'updatedAt'
+      ];
+      let allowedKeys = [
+        'id', 'bookingId', 'bookingReference', 'sourceDocId', 'sourceCategory', 'sourceFileName',
+        'fullName', 'passportNumber', 'visaNumber', 'voucherCode', 'nationality', 'gender',
+        'dateOfBirth', 'passportExpiry', 'roomType', 'phone', 'notes', 'confidence',
+        'verificationStatus', 'uploadedBy', 'uploadedByEmail', 'createdAt', 'updatedAt'
+      ];
+
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.id is string && data.id.size() >= 4 && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.bookingId is int && data.bookingId > 0
+        && data.bookingReference is string && data.bookingReference.size() >= 2 && data.bookingReference.size() <= 40 && data.bookingReference.matches('^[A-Za-z0-9_\\-]+$')
+        && (!('sourceDocId' in data) || (data.sourceDocId is string && data.sourceDocId.size() <= 128 && data.sourceDocId.matches('^[a-zA-Z0-9_\\-]*$')))
+        && data.sourceCategory in ['PASSPORT', 'VISA', 'TICKET', 'VOUCHER', 'OTHER']
+        && (!('sourceFileName' in data) || (data.sourceFileName is string && data.sourceFileName.size() <= 180))
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 160
+        && (!('passportNumber' in data) || (data.passportNumber is string && data.passportNumber.size() <= 40))
+        && (!('visaNumber' in data) || (data.visaNumber is string && data.visaNumber.size() <= 60))
+        && (!('voucherCode' in data) || (data.voucherCode is string && data.voucherCode.size() <= 80))
+        && (!('nationality' in data) || (data.nationality is string && data.nationality.size() <= 60))
+        && (!('gender' in data) || data.gender in ['M', 'F', ''])
+        && (!('dateOfBirth' in data) || (data.dateOfBirth is string && data.dateOfBirth.size() <= 30))
+        && (!('passportExpiry' in data) || (data.passportExpiry is string && data.passportExpiry.size() <= 30))
+        && (!('roomType' in data) || (data.roomType is string && data.roomType.size() <= 40))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && (!('confidence' in data) || ((data.confidence is int || data.confidence is float) && data.confidence >= 0 && data.confidence <= 100))
+        && data.verificationStatus in ['PENDING', 'VERIFIED', 'FLAGGED']
+        && data.uploadedBy is string && data.uploadedBy.size() >= 4 && data.uploadedBy.size() <= 128 && data.uploadedBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uploadedByEmail is string && data.uploadedByEmail.size() >= 3 && data.uploadedByEmail.size() <= 180
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && data.uid is string && data.uid.size() >= 4 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    // -----------------------------------------------------------------------
+    // Collection: /bookingDocuments/{docRefId}
+    // -----------------------------------------------------------------------
+    match /bookingDocuments/{docRefId} {
+      allow get: if isVerifiedEmail()
+        && isValidId(docRefId)
+        && (existing().uploadedBy == request.auth.uid || isAdmin());
+
+      // Secure list query without get()/exists() DB calls
+      allow list: if isVerifiedEmail()
+        && (existing().uploadedBy == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedEmail()
+        && isValidId(docRefId)
+        && isValidBookingDocumentRef(incoming())
+        && incoming().id == docRefId
+        && incoming().uploadedBy == request.auth.uid
+        && incoming().uploadedByEmail == request.auth.token.email
+        && incoming().status == 'ACTIVE'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedEmail()
+        && isValidId(docRefId)
+        && isValidBookingDocumentRef(incoming())
+        && incoming().id == existing().id
+        && incoming().bookingId == existing().bookingId
+        && incoming().bookingReference == existing().bookingReference
+        && incoming().fileName == existing().fileName
+        && incoming().mimeType == existing().mimeType
+        && incoming().fileSize == existing().fileSize
+        && incoming().storagePath == existing().storagePath
+        && incoming().downloadUrl == existing().downloadUrl
+        && incoming().uploadedBy == existing().uploadedBy
+        && incoming().uploadedByEmail == existing().uploadedByEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().uploadedBy == request.auth.uid
+            && existing().status != 'ARCHIVED'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['docCategory', 'title', 'notes', 'status', 'scanStatus', 'scannedCount', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedEmail()
+        && isValidId(docRefId)
+        && (existing().uploadedBy == request.auth.uid || isAdmin());
+    }
+
+    // -----------------------------------------------------------------------
+    // Collection: /jamaahManifests/{manifestId}
+    // -----------------------------------------------------------------------
+    match /jamaahManifests/{manifestId} {
+      allow get: if isVerifiedEmail()
+        && isValidId(manifestId)
+        && (existing().uploadedBy == request.auth.uid || isAdmin());
+
+      // Secure list query without get()/exists() DB calls
+      allow list: if isVerifiedEmail()
+        && (existing().uploadedBy == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedEmail()
+        && isValidId(manifestId)
+        && isValidJamaahManifestEntry(incoming())
+        && incoming().id == manifestId
+        && incoming().uploadedBy == request.auth.uid
+        && incoming().uploadedByEmail == request.auth.token.email
+        && incoming().verificationStatus in ['PENDING', 'VERIFIED', 'FLAGGED']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedEmail()
+        && isValidId(manifestId)
+        && isValidJamaahManifestEntry(incoming())
+        && incoming().id == existing().id
+        && incoming().bookingId == existing().bookingId
+        && incoming().bookingReference == existing().bookingReference
+        && incoming().uploadedBy == existing().uploadedBy
+        && incoming().uploadedByEmail == existing().uploadedByEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            existing().uploadedBy == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'sourceDocId', 'sourceCategory', 'sourceFileName', 'fullName',
+              'passportNumber', 'visaNumber', 'voucherCode', 'nationality',
+              'gender', 'dateOfBirth', 'passportExpiry', 'roomType', 'phone',
+              'notes', 'confidence', 'verificationStatus', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedEmail()
+        && isValidId(manifestId)
+        && (existing().uploadedBy == request.auth.uid || isAdmin());
+    }
+
+    // -----------------------------------------------------------------------
+    // Collection: /admins/{userId}
+    // -----------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isVerifiedEmail()
+        && isValidId(userId)
+        && (request.auth.uid == userId || isBootstrappedAdmin());
+
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isBootstrappedAdmin()
+        && isValidId(userId)
+        && isValidAdminUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+
+      allow update: if isBootstrappedAdmin()
+        && isValidId(userId)
+        && isValidAdminUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt;
+
+      allow delete: if isBootstrappedAdmin()
+        && isValidId(userId);
+    }
+  }
+}

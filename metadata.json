@@ -1,0 +1,7 @@
+{
+  "name": "TAMIMA - Business Operations",
+  "description": "Comprehensive business operations, Umrah bookings, payments, invoices, and ticket management workspace.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
